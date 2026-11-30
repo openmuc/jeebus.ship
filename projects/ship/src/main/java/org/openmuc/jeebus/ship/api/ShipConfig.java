@@ -13,6 +13,7 @@ package org.openmuc.jeebus.ship.api;
 import org.openmuc.jeebus.ship.api.cert.CertificateStorage;
 
 import java.net.*;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.Set;
 
@@ -50,10 +51,10 @@ public class ShipConfig {
     private final boolean keepAlive;
 
     private final AutoConnectPolicy autoConnectPolicy;
-    private final long reconnectInitialDelay;
-    private final long reconnectMaxDelay;
+    private final Duration reconnectInitialDelay;
+    private final Duration reconnectMaxDelay;
     private final double reconnectBackoffFactor;
-    private final long reconnectDelayAfterRegularClose;
+    private final Duration reconnectDelayAfterRegularClose;
 
     public ShipConfig(
         String id,
@@ -75,10 +76,10 @@ public class ShipConfig {
         String wssPath,
         boolean keepAlive,
         AutoConnectPolicy autoConnectPolicy,
-        long reconnectInitialDelay,
-        long reconnectMaxDelay,
+        Duration reconnectInitialDelay,
+        Duration reconnectMaxDelay,
         double reconnectBackoffFactor,
-        long reconnectDelayAfterRegularClose
+        Duration reconnectDelayAfterRegularClose
     ) {
         this.id = id;
         this.serverEnabled = serverEnabled;
@@ -135,17 +136,16 @@ public class ShipConfig {
     }
 
     /**
-     * @return the delay in milliseconds before the first reconnection attempt.
+     * @return the delay before the first reconnection attempt.
      */
-    public long getReconnectInitialDelay() {
+    public Duration getReconnectInitialDelay() {
         return reconnectInitialDelay;
     }
 
     /**
-     * @return the upper bound in milliseconds for the exponential reconnection
-     *     backoff.
+     * @return the upper bound for the exponential reconnection backoff.
      */
-    public long getReconnectMaxDelay() {
+    public Duration getReconnectMaxDelay() {
         return reconnectMaxDelay;
     }
 
@@ -157,10 +157,10 @@ public class ShipConfig {
     }
 
     /**
-     * @return the delay in milliseconds before a reconnection attempt after a regular
-     *     connection termination.
+     * @return the delay before a reconnection attempt after a regular connection
+     *     termination.
      */
-    public long getReconnectDelayAfterRegularClose() {
+    public Duration getReconnectDelayAfterRegularClose() {
         return reconnectDelayAfterRegularClose;
     }
 
@@ -231,7 +231,7 @@ public class ShipConfig {
     @Override
     public String toString() {
         return String.format(
-            "ShipConfig{id='%s', serverEnabled=%s, serverBindAddresses=%s, anyAddressEnabled=%s, autoAcceptEnabled=%s, trustedSkis=%s, networkInterfaceScanInitialDelay=%d, networkInterfaceScanInterval=%d, mDnsServiceInstance='%s', mDnsDomain='%s', brand='%s', type='%s', model='%s', certificateStorage=%s, certificateValidity=%d, certificateDistinguishedName='%s', wssPath='%s', keepAlive=%s, autoConnectPolicy=%s, reconnectInitialDelay=%d, reconnectMaxDelay=%d, reconnectBackoffFactor=%s, reconnectDelayAfterRegularClose=%d}",
+            "ShipConfig{id='%s', serverEnabled=%s, serverBindAddresses=%s, anyAddressEnabled=%s, autoAcceptEnabled=%s, trustedSkis=%s, networkInterfaceScanInitialDelay=%d, networkInterfaceScanInterval=%d, mDnsServiceInstance='%s', mDnsDomain='%s', brand='%s', type='%s', model='%s', certificateStorage=%s, certificateValidity=%d, certificateDistinguishedName='%s', wssPath='%s', keepAlive=%s, autoConnectPolicy=%s, reconnectInitialDelay=%s, reconnectMaxDelay=%s, reconnectBackoffFactor=%s, reconnectDelayAfterRegularClose=%s}",
             id,
             serverEnabled,
             serverBindAddresses,

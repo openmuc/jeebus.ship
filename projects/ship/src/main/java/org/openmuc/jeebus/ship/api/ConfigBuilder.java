@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.*;
+import java.time.Duration;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -97,10 +98,10 @@ public final class ConfigBuilder {
     private boolean keepAlive = true;
 
     private AutoConnectPolicy autoConnectPolicy = AutoConnectPolicy.TRUSTED;
-    private long reconnectInitialDelay = ShipNodeParameters.RECONNECT_INITIAL_DELAY;
-    private long reconnectMaxDelay = ShipNodeParameters.RECONNECT_MAX_DELAY;
+    private Duration reconnectInitialDelay = ShipNodeParameters.RECONNECT_INITIAL_DELAY;
+    private Duration reconnectMaxDelay = ShipNodeParameters.RECONNECT_MAX_DELAY;
     private double reconnectBackoffFactor = ShipNodeParameters.RECONNECT_BACKOFF_FACTOR;
-    private long reconnectDelayAfterRegularClose =
+    private Duration reconnectDelayAfterRegularClose =
         ShipNodeParameters.RECONNECT_DELAY_AFTER_REGULAR_CLOSE;
 
     public ConfigBuilder() {
@@ -381,26 +382,28 @@ public final class ConfigBuilder {
     }
 
     /**
-     * @param initialDelayInMilliseconds
-     *     the delay before the first reconnection attempt after an unexpected
-     *     connection loss. Defaults to {@code 1000}.
+     * @param initialDelay
+     *     the delay before the first (re)connection attempt. Defaults to five
+     *     seconds.
      * @return the updated {@link ConfigBuilder}
-     * @see ConfigBuilder#withReconnectBackoffFactor(double)
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
      */
-    public ConfigBuilder withReconnectInitialDelay(long initialDelayInMilliseconds) {
-        this.reconnectInitialDelay = initialDelayInMilliseconds;
+    public ConfigBuilder withReconnectInitialDelay(Duration initialDelay) {
+        this.reconnectInitialDelay = initialDelay;
         return this;
     }
 
     /**
-     * @param maxDelayInMilliseconds
+     * @param maxDelay
      *     the upper bound for the exponentially growing reconnection delay. Defaults
-     *     to {@code 60000}.
+     *     to once per day.
      * @return the updated {@link ConfigBuilder}
-     * @see ConfigBuilder#withReconnectBackoffFactor(double)
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
      */
-    public ConfigBuilder withReconnectMaxDelay(long maxDelayInMilliseconds) {
-        this.reconnectMaxDelay = maxDelayInMilliseconds;
+    public ConfigBuilder withReconnectMaxDelay(Duration maxDelay) {
+        this.reconnectMaxDelay = maxDelay;
         return this;
     }
 
@@ -409,7 +412,8 @@ public final class ConfigBuilder {
      *     the factor by which the reconnection delay grows with each attempt. Must be
      *     at least {@code 1.0}. Defaults to {@code 2.0}.
      * @return the updated {@link ConfigBuilder}
-     * @see ConfigBuilder#withReconnectInitialDelay(long)
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
      */
     public ConfigBuilder withReconnectBackoffFactor(double factor) {
         this.reconnectBackoffFactor = factor;
@@ -417,16 +421,16 @@ public final class ConfigBuilder {
     }
 
     /**
-     * @param delayInMilliseconds
+     * @param delay
      *     the delay before a reconnection attempt after a regular connection
-     *     termination. Defaults to {@code 30000}.
+     *     termination. Defaults to one minute.
      * @return the updated {@link ConfigBuilder}
      * @see "SHIP:13.4.7.1.2"
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
      */
-    public ConfigBuilder withReconnectDelayAfterRegularClose(
-        long delayInMilliseconds
-    ) {
-        this.reconnectDelayAfterRegularClose = delayInMilliseconds;
+    public ConfigBuilder withReconnectDelayAfterRegularClose(Duration delay) {
+        this.reconnectDelayAfterRegularClose = delay;
         return this;
     }
 
@@ -570,14 +574,17 @@ public final class ConfigBuilder {
         if (autoConnectPolicy == null) {
             throw new IllegalStateException("autoConnectPolicy must be set");
         }
-        if (reconnectInitialDelay < 0) {
+        if (reconnectInitialDelay == null || reconnectInitialDelay.isNegative()) {
             throw new IllegalStateException(
-                "reconnectInitialDelay must not be negative"
+                "reconnectInitialDelay must be set and must not be negative"
             );
         }
-        if (reconnectMaxDelay < reconnectInitialDelay) {
+        if (reconnectMaxDelay == null
+            || reconnectMaxDelay.compareTo(reconnectInitialDelay) < 0
+        ) {
             throw new IllegalStateException(
-                "reconnectMaxDelay must not be smaller than reconnectInitialDelay"
+                "reconnectMaxDelay must be set and must not be smaller than"
+                    + " reconnectInitialDelay"
             );
         }
         if (reconnectBackoffFactor < 1.0) {
@@ -585,9 +592,12 @@ public final class ConfigBuilder {
                 "reconnectBackoffFactor must be at least 1.0"
             );
         }
-        if (reconnectDelayAfterRegularClose < 0) {
+        if (reconnectDelayAfterRegularClose == null
+            || reconnectDelayAfterRegularClose.isNegative()
+        ) {
             throw new IllegalStateException(
-                "reconnectDelayAfterRegularClose must not be negative"
+                "reconnectDelayAfterRegularClose must be set and must not be"
+                    + " negative"
             );
         }
 

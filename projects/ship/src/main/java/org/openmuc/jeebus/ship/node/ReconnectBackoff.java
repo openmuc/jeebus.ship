@@ -10,6 +10,7 @@
 
 package org.openmuc.jeebus.ship.node;
 
+import java.time.Duration;
 import java.util.Random;
 
 /**
@@ -33,45 +34,50 @@ public final class ReconnectBackoff {
     /**
      * Computes the delay before the next reconnection attempt.
      * <p>
-     * The base delay is {@code initialDelayMillis * factor^attempt}. If that
-     * value reaches or exceeds {@code maxDelayMillis}, the maximum is returned
-     * unchanged, i.e. the cap is a hard bound and is never jittered. Otherwise
-     * the base delay is jittered by up to {@code ±jitter} (relative) and clamped
-     * into {@code [0, maxDelayMillis]}.
+     * The base delay is {@code initialDelay * factor^attempt}. If that value
+     * reaches or exceeds {@code maxDelay}, the maximum is returned unchanged,
+     * i.e. the cap is a hard bound and is never jittered. Otherwise, the base
+     * delay is jittered by up to {@code ±jitter} (relative) and clamped into
+     * {@code [0, maxDelay]}.
      * <p>
      * Attempt 0 is jittered as well, so the first delay is only approximately
-     * {@code initialDelayMillis}.
+     * {@code initialDelay}.
      *
-     * @param attempt            number of failed attempts so far; negative values
-     *                           are treated as 0
-     * @param initialDelayMillis base delay of the first attempt in milliseconds
-     * @param maxDelayMillis     upper bound in milliseconds
-     * @param factor             growth factor per attempt, typically 2.0
-     * @param jitter             relative jitter, e.g. 0.2 for ±20 %
-     * @param random             source of randomness, injected for testability
-     * @return the delay in milliseconds, never negative and never above
-     *         {@code maxDelayMillis}
+     * @param attempt      number of failed attempts so far; negative values are
+     *                     treated as 0
+     * @param initialDelay base delay of the first attempt
+     * @param maxDelay     upper bound
+     * @param factor       growth factor per attempt, typically 2.0
+     * @param jitter       relative jitter, e.g. 0.2 for ±20 %.
+     *                     Reduces double connections.
+     * @param random       source of randomness, injected for testability
+     * @return the delay, never negative and never above {@code maxDelay}
      */
-    public static long delayMillis(
+    public static Duration delay(
         int attempt,
-        long initialDelayMillis,
-        long maxDelayMillis,
+        Duration initialDelay,
+        Duration maxDelay,
         double factor,
         double jitter,
         Random random
     ) {
-        if (initialDelayMillis <= 0 || maxDelayMillis <= 0) {
-            return 0;
+        if (initialDelay.isZero() || initialDelay.isNegative()
+            || maxDelay.isZero() || maxDelay.isNegative()
+        ) {
+            return Duration.ZERO;
         }
 
+        long maxDelayMillis = maxDelay.toMillis();
         double baseDelay
-            = initialDelayMillis * Math.pow(factor, Math.max(attempt, 0));
+            = initialDelay.toMillis() * Math.pow(factor, Math.max(attempt, 0));
         if (!Double.isFinite(baseDelay) || baseDelay >= maxDelayMillis) {
-            return maxDelayMillis;
+            return maxDelay;
         }
 
         double jitterFactor = 1 + jitter * (2 * random.nextDouble() - 1);
         double jitteredDelay = baseDelay * jitterFactor;
-        return (long) Math.min(Math.max(jitteredDelay, 0), maxDelayMillis);
+        return Duration.ofMillis(
+            (long) Math.min(Math.max(jitteredDelay, 0), maxDelayMillis)
+        );
     }
 }

@@ -14,6 +14,7 @@ import org.openmuc.jeebus.ship.api.AutoConnectPolicy;
 import org.openmuc.jeebus.ship.api.cert.CertificateStorage;
 
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.Set;
 
 /**
@@ -41,10 +42,10 @@ public class ShipConfig extends org.openmuc.jeebus.ship.api.ShipConfig {
         String wssPath,
         boolean keepAlive,
         AutoConnectPolicy autoConnectPolicy,
-        long reconnectInitialDelay,
-        long reconnectMaxDelay,
+        Duration reconnectInitialDelay,
+        Duration reconnectMaxDelay,
         double reconnectBackoffFactor,
-        long reconnectDelayAfterRegularClose
+        Duration reconnectDelayAfterRegularClose
     ) {
         super(
             id,

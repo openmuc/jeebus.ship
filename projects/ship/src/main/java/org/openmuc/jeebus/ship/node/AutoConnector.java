@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.openmuc.jeebus.ship.api.AutoConnectPolicy.ALL;
 import static org.openmuc.jeebus.ship.api.AutoConnectPolicy.TRUSTED;
-import static org.openmuc.jeebus.ship.node.ReconnectBackoff.delayMillis;
+import static org.openmuc.jeebus.ship.node.ReconnectBackoff.delay;
 import static org.openmuc.jeebus.ship.util.ShipUtilities.beautify;
 
 /**
@@ -103,13 +103,13 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
         }
     }
 
-    private void scheduleReconnect(String ski, long initialDelay) {
+    private void scheduleReconnect(String ski, Duration initialDelay) {
         ShipPeer peer = knownPeers.get(ski);
         if (peer == null) {
             return;
         }
 
-        long delay = delayMillis(
+        Duration reconnectDelay = delay(
             peer.getFailedConnectionAttempts(),
             initialDelay,
             config.getReconnectMaxDelay(),
@@ -121,7 +121,7 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             peer.setReconnectSchedule(
                 connectionExecutor.schedule(
                     () -> connect(ski),
-                    delay,
+                    reconnectDelay.toMillis(),
                     MILLISECONDS
                 ));
         }
@@ -134,7 +134,7 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             "Scheduled reconnection attempt number {} to {} in {}",
             peer.getFailedConnectionAttempts(),
             ski,
-            Duration.ofMillis(delay)
+            reconnectDelay
         );
     }
 
@@ -368,7 +368,7 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             case DOUBLE_CONNECTION:
                 scheduleReconnect(
                     ski,
-                    ShipNodeParameters.RECONNECT_DELAY_AFTER_REGULAR_CLOSE
+                    config.getReconnectDelayAfterRegularClose()
                 );
                 break;
             case ERROR:

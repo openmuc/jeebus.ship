@@ -14,6 +14,7 @@ import org.junit.jupiter.api.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -391,6 +392,7 @@ public class SystemTest {
         ShipConfig leftConfig = LEFT_CONFIG
             .but()
             .withAutoConnectPolicy(TRUSTED)
+            .withReconnectInitialDelay(Duration.ZERO)
             .withMDnsDomain(mDnsDomain)
             .build();
 
@@ -437,6 +439,7 @@ public class SystemTest {
             RIGHT_CONFIG
                 .but()
                 .withTrustedSkis(leftShip.getOwnSki())
+                .withReconnectInitialDelay(Duration.ZERO)
                 .withMDnsDomain(mDnsDomain)
                 .build(),
             connHandler

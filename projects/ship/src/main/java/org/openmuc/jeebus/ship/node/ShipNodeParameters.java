@@ -12,6 +12,7 @@ package org.openmuc.jeebus.ship.node;
 
 import org.openmuc.jeebus.ship.api.ConfigBuilder;
 
+import java.time.Duration;
 import java.util.List;
 
 import static java.util.Collections.singletonList;
@@ -64,22 +65,23 @@ public class ShipNodeParameters {
     public static final List<String> SUPPORTED_FORMATS = singletonList("JSON-UTF8");
 
     /**
-     * Default delay in milliseconds before the first reconnection attempt.
+     * Default delay before the first reconnection attempt.
      */
-    public static final long RECONNECT_INITIAL_DELAY = 1000;
+    public static final Duration RECONNECT_INITIAL_DELAY = Duration.ofSeconds(5);
     /**
-     * Default upper bound in milliseconds for the exponential reconnection backoff.
+     * Default upper bound for the exponential reconnection backoff.
      */
-    public static final long RECONNECT_MAX_DELAY = 1000 * 60 * 60 * 24;
+    public static final Duration RECONNECT_MAX_DELAY = Duration.ofDays(1);
     /**
      * Default factor by which the reconnection delay grows per attempt.
      */
     public static final double RECONNECT_BACKOFF_FACTOR = 2.0;
     /**
-     * Default delay in milliseconds before a reconnection attempt after a regular
-     * connection termination.
+     * Default delay before a reconnection attempt after a regular connection
+     * termination.
      */
-    public static final long RECONNECT_DELAY_AFTER_REGULAR_CLOSE = 30000;
+    public static final Duration RECONNECT_DELAY_AFTER_REGULAR_CLOSE
+        = Duration.ofMinutes(1);
     /**
      * Relative jitter applied to the computed reconnection delay.
      */
