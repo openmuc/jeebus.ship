@@ -10,6 +10,8 @@
 
 package org.openmuc.jeebus.ship.api;
 
+import org.openmuc.jeebus.ship.node.KeyManagement;
+import org.openmuc.jeebus.ship.node.ShipNodeParameters;
 import org.openmuc.jeebus.ship.util.ShipUtilities;
 
 import javax.jmdns.ServiceInfo;
@@ -17,6 +19,8 @@ import java.net.*;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import static org.openmuc.jeebus.ship.node.ShipNodeParameters.DEFAULT_WSS_PATH;
 
 /**
  * This class represents a SHIP mDNS Service Info and provides specialized access to
@@ -31,6 +35,7 @@ public class ShipService implements Comparable<ShipService> {
 
     public ShipService(ServiceInfo info, Optional<Inet6Address> inet6Address) {
         this.info = info;
+
         this.inet6Socket = inet6Address.map(address -> new InetSocketAddress(
             address,
             info.getPort()
@@ -65,23 +70,25 @@ public class ShipService implements Comparable<ShipService> {
     }
 
     /**
-     * @return the service's WSS path from the TXT record
-     * @throws IllegalStateException
-     *     if the record is empty, as that is not compliant with the SHIP
-     *     specification
+     * @return the service's WSS path from the TXT record or
+     * {@link ShipNodeParameters#DEFAULT_WSS_PATH} if missing. Paths are
+     * technically mandatory according to SHIP, but there is no harm in assuming the
+     * default mandated value.
      */
     public String getPath() {
-        return safelyReadRecord("path");
+        String path = info.getPropertyString("path");
+        return path == null || path.isBlank() ? DEFAULT_WSS_PATH : path;
     }
 
     /**
-     * @return the SHIP node's SKI (Subject Key Identifier) from the TXT record
+     * @return the SHIP node's SKI (Subject Key Identifier) normalized from the TXT
+     * record
      * @throws IllegalStateException
      *     if the record is empty, as that is not compliant with the SHIP
      *     specification
      */
     public String getSki() {
-        return safelyReadRecord("ski");
+        return KeyManagement.normalizeSki(safelyReadRecord("ski"));
     }
 
     /**

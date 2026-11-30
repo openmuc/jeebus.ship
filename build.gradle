@@ -143,7 +143,7 @@ subprojects {
         outputs.upToDateWhen { false }
 
         useJUnitPlatform()
-        testLogging.showStandardStreams = true
+        testLogging.showStandardStreams = false
     }
 
     javadoc {

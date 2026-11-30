@@ -10,14 +10,9 @@
 
 package org.openmuc.jeebus.ship.api;
 
-import org.openmuc.jeebus.ship.node.KeyManagement;
 import org.openmuc.jeebus.ship.node.ShipNodeImpl;
 import org.openmuc.jeebus.ship.node.ShipNodeParameters;
-import org.openmuc.jeebus.ship.node.websocket.WebSocketHandler;
-import org.openmuc.jeebus.ship.node.websocket.client.ShipClient;
-import org.openmuc.jeebus.ship.node.websocket.client.ShipClientHandler;
 import org.openmuc.jeebus.ship.node.websocket.server.ShipServer;
-import org.openmuc.jeebus.ship.shipconnection.ShipConnectionImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,11 +21,9 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.*;
 
-import static org.openmuc.jeebus.ship.node.ShipNodeParameters.USER_VERIFIED_TRUST_LEVEL;
 import static org.openmuc.jeebus.ship.util.ShipUtilities.safelyParseSocketAddress;
 
 public class Ship implements ShipInterface, AutoCloseable {
@@ -51,10 +44,10 @@ public class Ship implements ShipInterface, AutoCloseable {
     }
 
     /**
-     * @deprecated since 3.2.2. Please use {@link Ship#Ship(ShipConfig, ConnectionHandler)}
+     * @deprecated since 3.3.0. Please use {@link Ship#Ship(ShipConfig, ConnectionHandler)}
      *  as the ShipConfig will move to the API package.
      */
-    @Deprecated(since = "3.2.2", forRemoval = true)
+    @Deprecated(since = "3.3.0", forRemoval = true)
     public Ship(
         org.openmuc.jeebus.ship.node.ShipConfig nodeConfig,
         ConnectionHandler connHandler
@@ -130,7 +123,7 @@ public class Ship implements ShipInterface, AutoCloseable {
     }
 
     /**
-     * adding a SKI authenticates the SHIP node using that SKI. The SKI of other SHIP
+     * Adding a SKI authenticates the SHIP node using that SKI. The SKI of other SHIP
      * nodes is typically communicated through the {@link ConnectionHandler} or
      * manually acquired through {@link ShipConnectionInterface}
      *
@@ -139,63 +132,20 @@ public class Ship implements ShipInterface, AutoCloseable {
      */
     public void addTrustedSki(String ski) {
         assertNodeAvailable();
-        if (KeyManagement.isValidSki(ski)) {
-            node.getKeyManagement().addTrustedSki(ski, USER_VERIFIED_TRUST_LEVEL);
-            node.getServer().ifPresent(server -> {
-                synchronized (server) {
-                    server.getHandlers()
-                        .stream()
-                        .filter(handler -> Objects.equals(handler.getPeerSki(), ski))
-                        .map(WebSocketHandler::getShipConnection)
-                        .filter(Objects::nonNull)
-                        .forEach(ShipConnectionImpl::trustCommPartner);
-                }
-            });
-            new ArrayList<>(node.getClients()).stream()
-                .map(ShipClient::getHandler)
-                .filter(handler -> Objects.equals(handler.getPeerSki(), ski))
-                .map(ShipClientHandler::getShipConnection)
-                .filter(Objects::nonNull)
-                .forEach(ShipConnectionImpl::trustCommPartner);
-        }
+        node.trust(ski);
     }
 
     /**
-     * tries to remove a ski from the trusted SKIs
+     * Distrust the SHIP node with the given SKI and immediately close all
+     * Connections to that node.
      *
      * @param ski
-     *     the ski to remove
-     * @return {@code true} if the ski was removed successfully, otherwise
-     * {@code false}, for example because the trusted SKI list did not contain the
-     * passed ski
+     *     the ski to distrust
+     * @return {@code true} if the ski was present, otherwise {@code false}
      */
     public boolean removeTrustedSki(String ski) {
-        if (node.getKeyManagement().removeTrustedSki(ski)) {
-            // this is what it would look like to also distrust all nodes with that SKI
-            // synchronized (node.getServers()) {
-            //     node.getServers()
-            //         .stream()
-            //         .map(ShipServer::getHandlers)
-            //         .flatMap(Collection::stream)
-            //         .filter(handler -> Objects.equals(handler.getPeerSki(), ski))
-            //         .map(WebSocketHandler::getConnection)
-            //         .filter(Objects::nonNull)
-            //         .forEach(ShipConnection::distrustCommPartner);
-            // }
-            // synchronized (node.getClients()) {
-            //     node.getClients()
-            //         .stream()
-            //         .map(ShipClient::getHandler)
-            //         .filter(handler -> Objects.equals(handler.getPeerSki(), ski))
-            //         .map(ShipClientHandler::getConnection)
-            //         .filter(Objects::nonNull)
-            //         .forEach(ShipConnection::distrustCommPartner);
-            // }
-            return true;
-        }
-        else {
-            return false;
-        }
+        assertNodeAvailable();
+        return node.distrust(ski);
     }
 
     /**
@@ -269,13 +219,10 @@ public class Ship implements ShipInterface, AutoCloseable {
             this.node = null;
         }
         if (node == null) {
-            log.warn("shutDown() was called after already being shut down");
+            log.debug("shutDown() was called after already being shut down");
             return;
         }
-        node.stopNetworkInterfaceScanner();
-        node.getServiceRegistry().close();
-        node.stopAllClients();
-        node.stopServer();
+        node.close();
         log.info("SHIP was shut down");
     }
 

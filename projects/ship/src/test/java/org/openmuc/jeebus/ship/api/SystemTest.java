@@ -24,6 +24,8 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
+import static org.openmuc.jeebus.ship.api.AutoConnectPolicy.NONE;
+import static org.openmuc.jeebus.ship.api.AutoConnectPolicy.TRUSTED;
 
 // @Execution(ExecutionMode.SAME_THREAD)
 public class SystemTest {
@@ -32,7 +34,8 @@ public class SystemTest {
         .withServerBindAddresses("localhost:0")
         .withNetworkInterfaceScanInitialDelay(0)
         .withNetworkInterfaceScanInterval(1000)
-        .withMDnsDomain(lookup().lookupClass().getSimpleName());
+        .withMDnsDomain(lookup().lookupClass().getSimpleName())
+        .withAutoConnectPolicy(NONE);
 
     public static final ConfigBuilder LEFT_CONFIG = COMMON_CONFIG.but()
         .withId("LEFT-ID")
@@ -192,10 +195,8 @@ public class SystemTest {
         ).join();
 
         assertThat(winner.get(), is(notNullValue()));
-        System.out.println("winner is client to "+winner.get().getRemoteId());
 
         assertThat(doubleConnCause.get(), is(notNullValue()));
-        doubleConnCause.get().printStackTrace();
         assertThat(doubleConnCause.get(),
             hasProperty(
                 "message",
@@ -374,6 +375,76 @@ public class SystemTest {
         connection.sendMsg(EXAMPLE_MESSAGE);
 
         await().atMost(5, SECONDS).until(() -> receivedCdeMessage.get() != null);
+
+        assertThat(
+            receivedCdeMessage.get(),
+            is(EXAMPLE_MESSAGE)
+        );
+    }
+
+    @Test
+    public void testAutoConnection() {
+        AtomicReference<byte[]> receivedCdeMessage = new AtomicReference<>(null);
+
+        String mDnsDomain = "auto-connect-test";
+
+        ShipConfig leftConfig = LEFT_CONFIG
+            .but()
+            .withAutoConnectPolicy(TRUSTED)
+            .withMDnsDomain(mDnsDomain)
+            .build();
+
+        ConnectionHandler connHandler = new ConnectionHandler() {
+            @Override
+            public void onMessageReceived(
+                byte[] fullMsg,
+                byte[] payload,
+                ShipConnectionInterface shipConn
+            ) {
+                receivedCdeMessage.set(payload);
+            }
+
+            @Override
+            public void onDisconnect(
+                DisconnectReason reason,
+                ShipConnectionInterface shipConn
+            ) {
+
+            }
+
+            @Override
+            public void serviceAdded(ShipService service) {
+
+            }
+
+            @Override
+            public void serviceRemoved(ShipService service) {
+
+            }
+
+            @Override
+            public void clientConnected(ShipConnectionInterface connection) {
+                connection.sendMsg(EXAMPLE_MESSAGE);
+            }
+        };
+
+        leftShip = new Ship(
+            leftConfig,
+            connHandler
+        );
+
+        rightShip = new Ship(
+            RIGHT_CONFIG
+                .but()
+                .withTrustedSkis(leftShip.getOwnSki())
+                .withMDnsDomain(mDnsDomain)
+                .build(),
+            connHandler
+        );
+
+        leftShip.addTrustedSki(rightShip.getOwnSki());
+
+        await().atMost(30, SECONDS).until(() -> receivedCdeMessage.get() != null);
 
         assertThat(
             receivedCdeMessage.get(),

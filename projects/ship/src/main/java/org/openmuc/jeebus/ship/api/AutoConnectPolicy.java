@@ -22,7 +22,7 @@ package org.openmuc.jeebus.ship.api;
 public enum AutoConnectPolicy {
     /**
      * No automatic connection establishment and no reconnection. Connections are only
-     * opened by the application itself.
+     * opened manually by your application.
      */
     NONE,
     /**

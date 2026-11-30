@@ -17,9 +17,9 @@ import java.net.InetSocketAddress;
 import java.util.Set;
 
 /**
- * @deprecated since 3.2.2 to be replaced by {@link org.openmuc.jeebus.ship.api.ShipConfig}
+ * @deprecated since 3.3.0 to be replaced by {@link org.openmuc.jeebus.ship.api.ShipConfig}
  */
-@Deprecated(since = "3.2.2", forRemoval = true)
+@Deprecated(since = "3.3.0", forRemoval = true)
 public class ShipConfig extends org.openmuc.jeebus.ship.api.ShipConfig {
     public ShipConfig(
         String id,

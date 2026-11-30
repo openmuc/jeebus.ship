@@ -93,7 +93,7 @@ public final class ConfigBuilder {
     private String certificateDistinguishedName;
 
     @SuppressWarnings("HardcodedFileSeparator")
-    private String wssPath = "/ship/";
+    private String wssPath = ShipNodeParameters.DEFAULT_WSS_PATH;
     private boolean keepAlive = true;
 
     private AutoConnectPolicy autoConnectPolicy = AutoConnectPolicy.TRUSTED;

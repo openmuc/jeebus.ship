@@ -70,7 +70,7 @@ public class ShipNodeParameters {
     /**
      * Default upper bound in milliseconds for the exponential reconnection backoff.
      */
-    public static final long RECONNECT_MAX_DELAY = 60000;
+    public static final long RECONNECT_MAX_DELAY = 1000 * 60 * 60 * 24;
     /**
      * Default factor by which the reconnection delay grows per attempt.
      */
@@ -84,6 +84,8 @@ public class ShipNodeParameters {
      * Relative jitter applied to the computed reconnection delay.
      */
     public static final double RECONNECT_JITTER = 0.2;
+
+    public static final String DEFAULT_WSS_PATH = "/ship/";
 
     public static int getTrustLevel(boolean isAutoAccept) {
         return isAutoAccept ? AUTO_ACCEPT_TRUST_LEVEL : 0;

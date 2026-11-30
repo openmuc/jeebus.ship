@@ -14,6 +14,7 @@ import io.netty.handler.ssl.SslContext;
 import org.openmuc.jeebus.ship.api.ConnectionHandler;
 import org.openmuc.jeebus.ship.api.ShipConfig;
 import org.openmuc.jeebus.ship.api.ShipConnectionInfoSnapshot;
+import org.openmuc.jeebus.ship.api.ShipConnectionInfoSnapshot.ConnectionTypeEnum;
 import org.openmuc.jeebus.ship.api.ShipConnectionInterface;
 import org.openmuc.jeebus.ship.api.cert.CertificateStoreException;
 import org.openmuc.jeebus.ship.api.cert.ShipAuthenticationException;
@@ -36,12 +37,13 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.openmuc.jeebus.ship.api.AutoConnectPolicy.NONE;
 import static org.openmuc.jeebus.ship.api.ShipConnectionInfoSnapshot.ConnectionTypeEnum.CLIENT_CONNECTION_TO_PEER;
 import static org.openmuc.jeebus.ship.api.ShipConnectionInfoSnapshot.ConnectionTypeEnum.PEER_CONNECTED_TO_SERVER;
 import static org.openmuc.jeebus.ship.node.ShipNodeParameters.USER_VERIFIED_TRUST_LEVEL;
 import static org.openmuc.jeebus.ship.util.ShipUtilities.beautify;
 
-public class ShipNodeImpl {
+public class ShipNodeImpl implements AutoCloseable {
 
     protected static final Logger log = LoggerFactory.getLogger(ShipNodeImpl.class);
 
@@ -103,9 +105,21 @@ public class ShipNodeImpl {
         }
 
         nodeConfig.getTrustedSkis()
-            .forEach(ski -> keyManagement.addTrustedSki(ski, USER_VERIFIED_TRUST_LEVEL));
+            .forEach(ski -> keyManagement.addTrustedSki(
+                ski,
+                USER_VERIFIED_TRUST_LEVEL
+            ));
 
-        this.connHandler = connHandler;
+        if (nodeConfig.getAutoConnectPolicy() == NONE) {
+            this.connHandler = connHandler;
+        }
+        else {
+            this.connHandler = new AutoConnector(
+                nodeConfig,
+                this,
+                connHandler
+            );
+        }
 
         // disable TLS client initiated renegotiation as per SHIP specification,
         // server initiated renegotiation is not supported by netty as of version 4.1
@@ -117,7 +131,7 @@ public class ShipNodeImpl {
         // we might still want to listen in.
         serviceRegistry = new ServiceRegistry(
             nodeConfig,
-            connHandler
+            this.connHandler
         );
 
         if (nodeConfig.getServerEnabled()) {
@@ -183,7 +197,7 @@ public class ShipNodeImpl {
             log.debug("Opening a connection to a device that is not trusted yet.");
         }
 
-        return getExistingConnection(socket, expectedShipId)
+        return getExistingConnection(socket, expectedSki)
             .map(connection -> {
                 log.info(
                     "Reusing existing connection to {} ({})",
@@ -205,7 +219,7 @@ public class ShipNodeImpl {
 
     private Optional<ShipConnectionImpl> getExistingConnection(
         InetSocketAddress socket,
-        String shipId
+        String ski
     ) {
         return getAllWebSocketHandlers()
             .stream()
@@ -214,18 +228,50 @@ public class ShipNodeImpl {
                 Objects.equals(
                     Optional
                         .ofNullable(handler.getShipConnection())
-                        .map(ShipConnectionImpl::getRemoteId)
+                        .map(ShipConnectionImpl::getRemoteSki)
                         // invalid SKI so we never compare null to null
                         .orElse("invalid"),
-                    shipId
+                    ski
                 ) || Objects.equals(handler.getRemoteSocketAddress(), socket)
             )
             .map(WebSocketHandler::getShipConnection)
             .filter(Objects::nonNull)
-            .filter(Predicate.not(ShipConnectionImpl::isConnectionCloseState))
+            .filter(Predicate.not(ShipConnectionImpl::isClosing))
             .findFirst();
     }
 
+    public ShipClient createClient(
+        InetSocketAddress address,
+        String path,
+        String expectedId,
+        String expectedSki
+    ) {
+        try {
+            SslContext clientCtx = sslContextFactory.generateClientSslContext(
+                keyManagement.getCert()
+            );
+            ShipNodeContext nodeCtx = new ShipNodeContext(
+                this.keyManagement,
+                getOwnSki(),
+                expectedId,
+                expectedSki
+            );
+            nodeCtx.setConnHandler(connHandler);
+            ShipClient client = new ShipClient(
+                clientCtx,
+                address,
+                path,
+                nodeCtx,
+                this
+            );
+            clients.add(client);
+            return client;
+        }
+        catch (SSLException | URISyntaxException e) {
+            log.error("Exception while creating a SHIP client: ", e);
+        }
+        return null;
+    }
 
     public ShipServer createServer(
         Set<InetSocketAddress> bindAddresses,
@@ -329,17 +375,6 @@ public class ShipNodeImpl {
         return server;
     }
 
-    /**
-     * @return an unmodifiable view of the client list
-     */
-    public List<ShipClient> getClients() {
-        return Collections.unmodifiableList(clients);
-    }
-
-    public void addClient(ShipClient client) {
-        clients.add(client);
-    }
-
     public boolean removeClient(ShipClient client) {
         removeCurrentRemoteSki(client.getHandler().getPeerSki());
         return clients.remove(client);
@@ -349,21 +384,22 @@ public class ShipNodeImpl {
         return keyManagement;
     }
 
-    public ConnectionHandler getConnHandler() {
-        return connHandler;
-    }
-
     public void setConnHandler(ConnectionHandler connHandler) {
-        server.ifPresent(server -> server.setConnHandler(connHandler));
-
-        // Create a copy of the clients list to avoid holding the synchronized list lock during iteration
-        List<ShipClient> clientsCopy = new ArrayList<>(clients);
-        for (ShipClient client : clientsCopy) {
-            client.setConnHandler(connHandler);
+        if (this.connHandler instanceof AutoConnector) {
+            ((AutoConnector) this.connHandler).setUserHandler(connHandler);
         }
+        else {
+            server.ifPresent(server -> server.setConnHandler(connHandler));
 
-        serviceRegistry.setConnHandler(connHandler);
+            // Create a copy of the clients list to avoid holding the synchronized
+            // list lock during iteration
+            List<ShipClient> clientsCopy = new ArrayList<>(clients);
+            for (ShipClient client : clientsCopy) {
+                client.setConnHandler(connHandler);
+            }
 
+            serviceRegistry.setConnHandler(connHandler);
+        }
     }
 
     /**
@@ -384,37 +420,86 @@ public class ShipNodeImpl {
 
     public List<ShipConnectionInfoSnapshot> getConnectionInfos() {
         return Stream.concat(
-                this.server.stream()
-                        .flatMap(s -> s.getHandlers().stream())
-                        .map(h -> this.createConnectionInfoSnapshot(h, PEER_CONNECTED_TO_SERVER)),
+            this.server.stream()
+                .flatMap(s -> s.getHandlers().stream())
+                .map(h -> this.createConnectionInfoSnapshot(
+                    h,
+                    PEER_CONNECTED_TO_SERVER
+                )),
 
-                this.clients.stream()
-                        .map(ShipClient::getHandler)
-                        .map(h -> this.createConnectionInfoSnapshot(h, CLIENT_CONNECTION_TO_PEER))
+            this.clients.stream()
+                .map(ShipClient::getHandler)
+                .map(h -> this.createConnectionInfoSnapshot(
+                    h,
+                    CLIENT_CONNECTION_TO_PEER
+                ))
         ).filter(Objects::nonNull).collect(Collectors.toList());
     }
 
-    private ShipConnectionInfoSnapshot createConnectionInfoSnapshot(WebSocketHandler handler, ShipConnectionInfoSnapshot.ConnectionTypeEnum connectionType) {
+    private ShipConnectionInfoSnapshot createConnectionInfoSnapshot(
+        WebSocketHandler handler,
+        ConnectionTypeEnum connectionType
+    ) {
         if (!handler.isChannelInitialized()) {
             return null;
         }
 
-        boolean isFullyEstablished = handler.getShipConnection() != null && handler.getShipConnection().getCde() != null;
+        boolean isFullyEstablished = handler.getShipConnection() != null
+            && handler.getShipConnection().getCde() != null;
+
         String ski;
         try {
             ski = handler.getPeerSki();
-        } catch (ShipAuthenticationException e) {
+        }
+        catch (ShipAuthenticationException e) {
             // This exception here means that the SKI is not available yet - most likely the tls handshake is not finished yet.
             return null;
         }
 
         return new ShipConnectionInfoSnapshot(
-                connectionType,
-                ski,
-                handler.getRemoteSocketAddress(),
-                handler.getTrustLevel(),
-                isFullyEstablished,
-                handler.getConnectionStartDate()
+            connectionType,
+            ski,
+            handler.getRemoteSocketAddress(),
+            handler.getTrustLevel(),
+            isFullyEstablished,
+            handler.getConnectionStartDate()
         );
+    }
+
+    public void trust(String ski) {
+        if (KeyManagement.isValidSki(ski)) {
+            getKeyManagement().addTrustedSki(ski, USER_VERIFIED_TRUST_LEVEL);
+
+            getAllWebSocketHandlers()
+                .stream()
+                .filter(handler -> Objects.equals(handler.getPeerSki(), ski))
+                .map(WebSocketHandler::getShipConnection)
+                .filter(Objects::nonNull)
+                .forEach(ShipConnectionImpl::trustCommPartner);
+        }
+    }
+
+    public boolean distrust(String ski) {
+        boolean wasPresent = getKeyManagement().removeTrustedSki(ski);
+        if (wasPresent) {
+            getAllWebSocketHandlers()
+                .stream()
+                .filter(handler -> Objects.equals(handler.getPeerSki(), ski))
+                .map(WebSocketHandler::getShipConnection)
+                .filter(Objects::nonNull)
+                .forEach(ShipConnectionImpl::prepareCDEShutdown);
+        }
+        return wasPresent;
+    }
+
+    @Override
+    public void close() {
+        if (this.connHandler instanceof AutoConnector) {
+            ((AutoConnector) this.connHandler).close();
+        }
+        stopNetworkInterfaceScanner();
+        stopServer();
+        stopAllClients();
+        getServiceRegistry().close();
     }
 }
