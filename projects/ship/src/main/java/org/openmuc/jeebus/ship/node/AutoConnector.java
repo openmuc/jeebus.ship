@@ -11,6 +11,10 @@
 package org.openmuc.jeebus.ship.node;
 
 import org.openmuc.jeebus.ship.api.*;
+import org.openmuc.jeebus.ship.api.ShipConfig;
+import org.openmuc.jeebus.ship.shipconnection.ShipConnectionImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.InetSocketAddress;
@@ -19,11 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
 import java.util.function.Function;
-
-import org.openmuc.jeebus.ship.api.ShipConfig;
-import org.openmuc.jeebus.ship.shipconnection.ShipConnectionImpl;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.openmuc.jeebus.ship.api.AutoConnectPolicy.ALL;
@@ -39,11 +38,12 @@ import static org.openmuc.jeebus.ship.util.ShipUtilities.beautify;
  * therefore kept in {@link ShipPeer}, which is safe for concurrent use, and every
  * state transition that must not happen twice is guarded by an atomic operation.
  */
-public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustListener {
+public class AutoConnector
+    implements ConnectionHandler, AutoCloseable, TrustListener {
 
-    private static final Logger LOG = LoggerFactory.getLogger(
-        MethodHandles.lookup().lookupClass()
-    );
+    private static final Logger LOG = LoggerFactory.getLogger(MethodHandles
+        .lookup()
+        .lookupClass());
 
     private final Map<String, ShipPeer> knownPeers = new ConcurrentHashMap<>();
     private final KeyManagement trustStore;
@@ -51,10 +51,10 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
 
     private final ScheduledExecutorService connectionExecutor
         = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "ship-auto-connector");
-            thread.setDaemon(true);
-            return thread;
-        });
+        Thread thread = new Thread(runnable, "ship-auto-connector");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final ShipConfig config;
 
     private volatile ConnectionHandler userHandler;
@@ -78,16 +78,16 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
         ShipConnectionInterface shipConn
     ) {
         if (userHandler != null) {
-            userHandler.onMessageReceived(
-                fullMsg,
-                payload,
-                shipConn
-            );
+            userHandler.onMessageReceived(fullMsg, payload, shipConn);
         }
     }
 
     @Override
     public void serviceAdded(ShipService service) {
+        if (userHandler != null) {
+            userHandler.serviceAdded(service);
+        }
+
         String peerSki = service.getSki();
 
         ShipPeer peer = knownPeers
@@ -96,10 +96,6 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
 
         if (shouldConnectTo(peer)) {
             scheduleReconnect(peerSki, config.getReconnectInitialDelay());
-        }
-
-        if (userHandler != null) {
-            userHandler.serviceAdded(service);
         }
     }
 
@@ -118,20 +114,19 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             ThreadLocalRandom.current()
         );
         try {
-            peer.setReconnectSchedule(
-                connectionExecutor.schedule(
-                    () -> connect(ski),
-                    reconnectDelay.toMillis(),
-                    MILLISECONDS
-                ));
+            peer.setReconnectSchedule(connectionExecutor.schedule(
+                () -> connect(ski),
+                reconnectDelay.toMillis(),
+                MILLISECONDS
+            ));
         }
         catch (RejectedExecutionException e) {
             // The connector is shutting down, so there is nothing left to do.
-            LOG.debug("Not scheduling a reconnection to {} anymore.", ski);
+            LOG.debug("Not scheduling a connection to {} because we are shutting down.", ski);
             return;
         }
         LOG.info(
-            "Scheduled reconnection attempt number {} to {} in {}",
+            "Scheduled connection attempt number {} to {} in {}",
             peer.getFailedConnectionAttempts(),
             ski,
             reconnectDelay
@@ -144,7 +139,7 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             LOG.info(
                 "Not (re)connecting to {} because {}.",
                 peerSki,
-                getReason(peer)
+                getRefusalReason(peer)
             );
         }
         else {
@@ -163,19 +158,13 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             catch (RuntimeException e) {
                 // The peer may advertise broken TXT records, e.g. a missing SHIP ID.
                 // Without this the peer would stay in the connecting state forever.
-                peer.stopConnecting();
-                peer.increaseFailedConnectionAttempts();
-                LOG.warn(
-                    "Could not start a connection attempt to {}.",
-                    peerSki,
-                    e
-                );
+                LOG.warn("Could not start a connection attempt to {}.", peerSki, e);
                 scheduleReconnect(peerSki, config.getReconnectInitialDelay());
             }
         }
     }
 
-    private String getReason(ShipPeer peer) {
+    private String getRefusalReason(ShipPeer peer) {
         if (peer == null) {
             return "we do not know any mDNS Service for that SKI";
         }
@@ -225,19 +214,13 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
     ) {
         CompletableFuture<ShipConnectionInterface> attempt
             = CompletableFuture.failedFuture(new IllegalArgumentException(
-            "There were no (more) sockets for " + expectedSki
-        ));
+            "There were no (more) sockets for "+expectedSki));
 
         for (InetSocketAddress socket : sockets) {
             attempt = attempt
-                .handle((connection, throwable) -> connection != null
-                    ? CompletableFuture.completedFuture(connection)
-                    : tryConnect(
-                        socket,
-                        path,
-                        expectedShipId,
-                        expectedSki
-                    ))
+                .handle((connection, throwable) -> connection != null ?
+                    CompletableFuture.completedFuture(connection) :
+                    tryConnect(socket, path, expectedShipId, expectedSki))
                 .thenCompose(Function.identity());
         }
         return attempt;
@@ -249,20 +232,16 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
         String expectedShipId,
         String expectedSki
     ) {
-        return node.openConnection(
-                socket,
-                path,
-                expectedShipId,
-                expectedSki
-            )
+        return node
+            .openConnection(socket, path, expectedShipId, expectedSki)
             .whenComplete((connection, throwable) -> {
                 if (throwable != null) {
-                    LOG.warn(
-                        "Could not connect to {} on {}.",
+                    LOG.debug(
+                        "Could not connect to {} on {}:",
                         expectedSki,
-                        beautify(socket)
+                        beautify(socket),
+                        throwable
                     );
-                    LOG.debug("Connection attempt failed.", throwable);
                 }
             });
     }
@@ -273,42 +252,50 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
         String ski
     ) {
         ShipPeer peer = knownPeers.get(ski);
-        if (peer == null) {
-            return;
-        }
+        if (peer != null) {
+            if (error == null && connection instanceof ShipConnectionImpl) {
+                peer.setActiveConnection((ShipConnectionImpl) connection);
+            }
+            if (!peer.isConnected()) {
 
-        if (error == null && connection instanceof ShipConnectionImpl) {
-            peer.setActiveConnection((ShipConnectionImpl) connection);
-            if (peer.isConnected()) {
-                return;
+                peer.stopConnecting();
+                peer.increaseFailedConnectionAttempts();
+
+                if (error != null) {
+                    LOG.warn(
+                        "None of the sockets to {} yielded a successful connection: {}",
+                        ski,
+                        error.getMessage() != null ?
+                            error.getMessage() :
+                            error.getClass().getName()
+                    );
+                }
+                if (peer.isObsolete()) {
+                    this.knownPeers.remove(ski, peer);
+                }
+                else {
+                    this.scheduleReconnect(
+                        ski,
+                        this.config.getReconnectInitialDelay()
+                    );
+                }
             }
         }
-
-        peer.stopConnecting();
-        peer.increaseFailedConnectionAttempts();
-
-        if (peer.isObsolete()) {
-            knownPeers.remove(ski, peer);
-            return;
-        }
-
-        scheduleReconnect(
-            ski,
-            config.getReconnectInitialDelay()
-        );
     }
 
     @Override
     public void serviceRemoved(ShipService service) {
         try {
-            knownPeers.computeIfPresent(service.getSki(), (key, peer) -> {
-                peer.removeService(service);
-                if (peer.isObsolete()) {
-                    peer.cancelReconnect();
-                    return null;
+            knownPeers.computeIfPresent(
+                service.getSki(), (key, peer) -> {
+                    peer.removeService(service);
+                    if (peer.isObsolete()) {
+                        peer.cancelReconnect();
+                        return null;
+                    }
+                    return peer;
                 }
-                return peer;
-            });
+            );
         }
         catch (IllegalStateException e) {
             // ShipService hashes over its TXT records, so a broken service cannot
@@ -349,10 +336,7 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
         }
 
         if (userHandler != null) {
-            userHandler.onDisconnect(
-                reason,
-                shipConn
-            );
+            userHandler.onDisconnect(reason, shipConn);
         }
     }
 
@@ -366,16 +350,10 @@ public class AutoConnector implements ConnectionHandler, AutoCloseable, TrustLis
             case REMOTE_CLOSED:
                 // Double connection handling may lead to no surviving connection
             case DOUBLE_CONNECTION:
-                scheduleReconnect(
-                    ski,
-                    config.getReconnectDelayAfterRegularClose()
-                );
+                scheduleReconnect(ski, config.getReconnectDelayAfterRegularClose());
                 break;
             case ERROR:
-                scheduleReconnect(
-                    ski,
-                    config.getReconnectInitialDelay()
-                );
+                scheduleReconnect(ski, config.getReconnectInitialDelay());
                 break;
         }
     }

@@ -252,7 +252,7 @@ public class ShipNodeImpl implements AutoCloseable {
             );
             ShipNodeContext nodeCtx = new ShipNodeContext(
                 this.keyManagement,
-                getOwnSki(),
+                nodeConfig.getId(),
                 expectedId,
                 expectedSki
             );
