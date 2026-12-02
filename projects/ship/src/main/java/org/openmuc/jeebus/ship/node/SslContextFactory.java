@@ -53,7 +53,6 @@ public class SslContextFactory {
 
     public SslContext generateServerSslContext(CertificateInfo cert) throws
         SSLException {
-        log.debug("generating server-side SSL context");
         return generateSslContext(SslContextBuilder.forServer(
             cert.privateKey,
             cert.certificate
@@ -62,7 +61,6 @@ public class SslContextFactory {
 
     public SslContext generateClientSslContext(CertificateInfo cert) throws
         SSLException {
-        log.debug("generating client-side SSL context");
         return generateSslContext(SslContextBuilder
             .forClient()
             .keyManager(cert.privateKey, cert.certificate));

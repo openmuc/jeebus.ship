@@ -13,6 +13,7 @@ package org.openmuc.jeebus.ship.node.service;
 import org.openmuc.jeebus.ship.api.ConnectionHandler;
 import org.openmuc.jeebus.ship.api.ShipService;
 import org.openmuc.jeebus.ship.api.ShipConfig;
+import org.openmuc.jeebus.ship.node.KeyManagement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +32,7 @@ import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.openmuc.jeebus.ship.util.ShipUtilities.SCOPED_ADDRESS_ORDER;
 import static org.openmuc.jeebus.ship.util.ShipUtilities.beautify;
 
@@ -284,12 +286,9 @@ public class ServiceRegistry implements ServiceListener, AutoCloseable {
     /**
      * unregisters all services, removes service listeners and closes all JmDNS
      * instances
-     *
-     * @throws IOException
-     *     if an I/O error occurs
      */
     @Override
-    public void close() throws IOException {
+    public void close() {
         log.info("shutting down mDNS service registry");
 
         CompletableFuture.allOf(
@@ -304,10 +303,14 @@ public class ServiceRegistry implements ServiceListener, AutoCloseable {
                         jmdns.removeServiceListener(serviceType, this);
                     }
                     catch (IOException e) {
-                        throw new RuntimeException(e);
+                        log.error(
+                            "error while shutting down JmDNS: {}",
+                            String.valueOf(e)
+                        );
                     }
-                })).toArray(CompletableFuture[]::new)
-        ).join();
+                })).toArray(CompletableFuture[]::new))
+            .orTimeout(10, SECONDS)
+            .join();
 
         addressJmDNSMap.clear();
     }
@@ -319,9 +322,12 @@ public class ServiceRegistry implements ServiceListener, AutoCloseable {
 
     @Override
     public void serviceResolved(ServiceEvent event) {
-        if (hasProperties(event)) {
+        if (hasProperties(event) && hasValidSki(event)) {
 
-            ShipService service = new ShipService(event.getInfo(), fixLinkLocal(event));
+            ShipService service = new ShipService(
+                event.getInfo(),
+                fixLinkLocal(event)
+            );
 
             if (service.getSocketAddresses().isEmpty()) {
                 log.trace(
@@ -346,6 +352,11 @@ public class ServiceRegistry implements ServiceListener, AutoCloseable {
                 log.debug(service.toString());
             }
         }
+    }
+
+    private boolean hasValidSki(ServiceEvent event) {
+        return event.getInfo() != null
+            && KeyManagement.isValidSki(event.getInfo().getPropertyString("ski"));
     }
 
     private boolean isUs(ShipService service) {
@@ -400,19 +411,22 @@ public class ServiceRegistry implements ServiceListener, AutoCloseable {
 
     @Override
     public void serviceRemoved(ServiceEvent event) {
-        log.debug("service removed: {}", event.getName());
-        ShipService service = new ShipService(
-            event.getInfo(),
-            fixLinkLocal(event)
-        );
-        reportedServices.remove(service);
-        if (connHandler != null && !isUs(service)) {
-            connHandler.serviceRemoved(service);
+        if (hasValidSki(event)) {
+            log.debug("service removed: {}", event.getName());
+            ShipService service = new ShipService(
+                event.getInfo(),
+                fixLinkLocal(event)
+            );
+            reportedServices.remove(service);
+            if (connHandler != null && !isUs(service)) {
+                connHandler.serviceRemoved(service);
+            }
         }
     }
 
     private static boolean hasProperties(ServiceEvent event) {
-        return Collections.list(event.getInfo().getPropertyNames()).size() > 1;
+        return event.getInfo() != null
+            && Collections.list(event.getInfo().getPropertyNames()).size() > 1;
     }
 
     public void setRegisterFlag(boolean to) {

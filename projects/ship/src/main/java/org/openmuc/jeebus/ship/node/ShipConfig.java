@@ -10,15 +10,17 @@
 
 package org.openmuc.jeebus.ship.node;
 
+import org.openmuc.jeebus.ship.api.AutoConnectPolicy;
 import org.openmuc.jeebus.ship.api.cert.CertificateStorage;
 
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.Set;
 
 /**
- * @deprecated since 3.2.2 to be replaced by {@link org.openmuc.jeebus.ship.api.ShipConfig}
+ * @deprecated since 3.3.0 to be replaced by {@link org.openmuc.jeebus.ship.api.ShipConfig}
  */
-@Deprecated(since = "3.2.2", forRemoval = true)
+@Deprecated(since = "3.3.0", forRemoval = true)
 public class ShipConfig extends org.openmuc.jeebus.ship.api.ShipConfig {
     public ShipConfig(
         String id,
@@ -38,7 +40,12 @@ public class ShipConfig extends org.openmuc.jeebus.ship.api.ShipConfig {
         int certificateValidity,
         String certificateDistinguishedName,
         String wssPath,
-        boolean keepAlive
+        boolean keepAlive,
+        AutoConnectPolicy autoConnectPolicy,
+        Duration reconnectInitialDelay,
+        Duration reconnectMaxDelay,
+        double reconnectBackoffFactor,
+        Duration reconnectDelayAfterRegularClose
     ) {
         super(
             id,
@@ -58,7 +65,12 @@ public class ShipConfig extends org.openmuc.jeebus.ship.api.ShipConfig {
             certificateValidity,
             certificateDistinguishedName,
             wssPath,
-            keepAlive
+            keepAlive,
+            autoConnectPolicy,
+            reconnectInitialDelay,
+            reconnectMaxDelay,
+            reconnectBackoffFactor,
+            reconnectDelayAfterRegularClose
         );
     }
 }
