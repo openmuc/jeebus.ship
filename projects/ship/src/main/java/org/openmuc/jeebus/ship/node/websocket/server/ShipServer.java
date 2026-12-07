@@ -166,7 +166,7 @@ public class ShipServer {
         log.info("stopping {}", logPrefix);
         handlers.forEach((handler -> {
             if (handler.getShipConnection() != null) {
-                handler.getShipConnection().stopStateTimeouts();
+                handler.getShipConnection().dispose();
             }
             // use handler.close() if not working, so it waits until the channel
             // closes

@@ -12,6 +12,8 @@
 ### Fixed
 
 - Fix reference leaks of incoming WebSocket frames
+- Shut down the timeout executor of the SHIP state machine when a connection is
+  closed, preventing a leaked thread per connection
 - Overhaul Connection Closures according to SHIP and RFC 6455
   - Report `DisconnectReason.REGULAR_END` instead of `ERROR` when DEV-A completes
     the connection close procedure

@@ -39,7 +39,7 @@ public class InstrumentedStateMachine extends StateMachine {
     public InstrumentedStateMachine(boolean isServer, State initial) {
         super(new FakeShipConnection(isServer), new DelegatingUserInterface(new ThrowingUserInterface<>()));
         if (initial != null) become(initial);
-        setTimeoutExecutor(new DeterministicScheduler());
+        setTimeoutExecutor(new ShutdownFriendlyDeterministicScheduler());
     }
 
     public InstrumentedStateMachine(boolean isServer) {

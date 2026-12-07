@@ -142,7 +142,7 @@ public class ShipClient {
         ShipConnectionImpl connection = handler.getShipConnection();
 
         if (connection != null) {
-            connection.stopStateTimeouts();
+            connection.dispose();
             if (!connection.getConnectionFuture().isDone()) {
                 connection
                     .getConnectionFuture()

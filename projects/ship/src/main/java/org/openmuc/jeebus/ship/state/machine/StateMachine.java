@@ -73,7 +73,7 @@ public class StateMachine implements StateHandlerContext {
     // cache the `() -> timedOut(which)` lambdas so they don't get allocated for
     // every call to startTimeout() and timedOut()
     @SuppressWarnings("Convert2Diamond")  // doesn't actually work with <>
-    private transient final Map<SpecifiedTimeout, Runnable> TIMED_OUT
+    private transient final Map<SpecifiedTimeout, Runnable> timedOut
         = Collections.unmodifiableMap(
         new EnumMap<SpecifiedTimeout, Runnable>(Arrays
             .stream(
@@ -221,6 +221,16 @@ public class StateMachine implements StateHandlerContext {
     public void closeConnection() {
         ((ShipConnectionImpl) shipConnection)
             .close(WebSocketCloseStatus.PROTOCOL_ERROR);
+        dispose();
+    }
+
+    /**
+     * Stops all running timeouts and releases the executor used to schedule them.
+     * <p>
+     * Safe to call more than once.
+     */
+    public void dispose() {
+        stopAllTimeouts();
         timeoutExecutor.shutdown();
     }
 
@@ -299,13 +309,16 @@ public class StateMachine implements StateHandlerContext {
                     + which
                     + "while it is already running");
             }
-            runningTimeouts.put(
-                which, timeoutExecutor.schedule(
-                    TIMED_OUT.get(which),
-                    amount,
-                    unit
-                )
-            );
+            if (!timeoutExecutor.isShutdown()) {
+                runningTimeouts.put(
+                    which,
+                    timeoutExecutor.schedule(
+                        timedOut.get(which),
+                        amount,
+                        unit
+                    )
+                );
+            }
         }
     }
 
@@ -313,10 +326,11 @@ public class StateMachine implements StateHandlerContext {
         synchronized (this) {
             runningTimeouts.remove(which);
             Integer extra = extraDelays.remove(which);
-            if (extra != null) {
+            if (extra != null && !timeoutExecutor.isShutdown()) {
                 runningTimeouts.put(
-                    which, timeoutExecutor.schedule(
-                        TIMED_OUT.get(which),
+                    which,
+                    timeoutExecutor.schedule(
+                        timedOut.get(which),
                         extra,
                         TimeUnit.SECONDS
                     )
