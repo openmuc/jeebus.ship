@@ -84,11 +84,16 @@ public class AutoConnector
 
     @Override
     public void serviceAdded(ShipService service) {
+        String peerSki = service.getSki();
+        LOG.info(
+            "Peer SKI from mDNS: {}; trusted: {}",
+            peerSki,
+            trustStore.trusts(peerSki)
+        );
         if (userHandler != null) {
             userHandler.serviceAdded(service);
         }
 
-        String peerSki = service.getSki();
 
         ShipPeer peer = knownPeers
             .computeIfAbsent(peerSki, ShipPeer::new)
