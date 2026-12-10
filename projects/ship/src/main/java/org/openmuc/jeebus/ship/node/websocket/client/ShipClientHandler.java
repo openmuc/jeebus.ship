@@ -25,6 +25,8 @@ import org.openmuc.jeebus.ship.node.ShipNodeImpl;
 import org.openmuc.jeebus.ship.node.websocket.WebSocketHandler;
 import org.openmuc.jeebus.ship.shipconnection.ShipConnectionImpl;
 
+import java.net.InetSocketAddress;
+
 import static org.openmuc.jeebus.ship.shipconnection.ShipConnectionImpl.Role.CLIENT;
 import static org.openmuc.jeebus.ship.util.ShipUtilities.beautify;
 
@@ -32,17 +34,20 @@ public class ShipClientHandler extends WebSocketHandler {
 
     private final WebSocketClientHandshaker handshaker;
     private final StopClientListener stopListener;
+    private final InetSocketAddress remoteSocket;
     private ChannelPromise handshakeFuture;
 
     public ShipClientHandler(
         WebSocketClientHandshaker handshaker,
         ShipNodeContext nodeContext,
         ShipNodeImpl node,
-        StopClientListener stopListener
+        StopClientListener stopListener,
+        InetSocketAddress remoteSocket
     ) {
         super(nodeContext, node);
         this.handshaker = handshaker;
         this.stopListener = stopListener;
+        this.remoteSocket = remoteSocket;
     }
 
     public ChannelFuture handshakeFuture() {
@@ -148,7 +153,13 @@ public class ShipClientHandler extends WebSocketHandler {
                 }
             }
         }
+    }
 
+    @Override
+    public InetSocketAddress getRemoteSocketAddress() {
+        return super.getRemoteSocketAddress() != null ?
+            super.getRemoteSocketAddress() :
+            this.remoteSocket;
     }
 
     @Override

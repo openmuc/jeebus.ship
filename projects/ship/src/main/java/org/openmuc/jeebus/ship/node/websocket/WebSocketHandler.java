@@ -280,7 +280,12 @@ public abstract class WebSocketHandler extends SimpleChannelInboundHandler<Objec
     }
 
     public InetSocketAddress getRemoteSocketAddress() {
-        return (InetSocketAddress) channel.remoteAddress();
+        if (channel != null && channel.remoteAddress() != null) {
+            return (InetSocketAddress) channel.remoteAddress();
+        }
+        else  {
+            return null;
+        }
     }
 
     protected boolean areWeClosingDoubleConnection(String peerSki) {

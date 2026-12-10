@@ -75,6 +75,9 @@ public interface ShipInterface {
      *
      * @param connectionHandler
      *     connectionHandler to handle all interactions with SHIP peers
+     * @deprecated since 3.3.0 and scheduled for removal. Use
+     * {@link Ship#Ship(ShipConfig, ConnectionHandler)} instead.
      */
+    @Deprecated(since = "3.3.0", forRemoval = true)
     void setConnectionHandler(ConnectionHandler connectionHandler);
 }

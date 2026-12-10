@@ -14,12 +14,14 @@ import org.bouncycastle.asn1.x500.X500Name;
 import org.openmuc.jeebus.ship.api.cert.CertificateStorage;
 import org.openmuc.jeebus.ship.api.cert.MemoryCertificateStorage;
 import org.openmuc.jeebus.ship.node.KeyManagement;
+import org.openmuc.jeebus.ship.node.ShipNodeParameters;
 import org.openmuc.jeebus.ship.util.ShipUtilities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.*;
+import java.time.Duration;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -92,8 +94,15 @@ public final class ConfigBuilder {
     private String certificateDistinguishedName;
 
     @SuppressWarnings("HardcodedFileSeparator")
-    private String wssPath = "/ship/";
+    private String wssPath = ShipNodeParameters.DEFAULT_WSS_PATH;
     private boolean keepAlive = true;
+
+    private AutoConnectPolicy autoConnectPolicy = AutoConnectPolicy.TRUSTED;
+    private Duration reconnectInitialDelay = ShipNodeParameters.RECONNECT_INITIAL_DELAY;
+    private Duration reconnectMaxDelay = ShipNodeParameters.RECONNECT_MAX_DELAY;
+    private double reconnectBackoffFactor = ShipNodeParameters.RECONNECT_BACKOFF_FACTOR;
+    private Duration reconnectDelayAfterRegularClose =
+        ShipNodeParameters.RECONNECT_DELAY_AFTER_REGULAR_CLOSE;
 
     public ConfigBuilder() {
     }
@@ -360,6 +369,72 @@ public final class ConfigBuilder {
     }
 
     /**
+     * @param autoConnectPolicy
+     *     defines to which remote SHIP nodes this node establishes connections on its
+     *     own, both after service discovery and after a connection was terminated or
+     *     interrupted. Defaults to {@link AutoConnectPolicy#TRUSTED}.
+     * @return the updated {@link ConfigBuilder}
+     * @see "SHIP:5 Service Discovery; SHIP:6 Connection Establishment"
+     */
+    public ConfigBuilder withAutoConnectPolicy(AutoConnectPolicy autoConnectPolicy) {
+        this.autoConnectPolicy = autoConnectPolicy;
+        return this;
+    }
+
+    /**
+     * @param initialDelay
+     *     the delay before the first (re)connection attempt. Defaults to five
+     *     seconds.
+     * @return the updated {@link ConfigBuilder}
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
+     */
+    public ConfigBuilder withReconnectInitialDelay(Duration initialDelay) {
+        this.reconnectInitialDelay = initialDelay;
+        return this;
+    }
+
+    /**
+     * @param maxDelay
+     *     the upper bound for the exponentially growing reconnection delay. Defaults
+     *     to once per day.
+     * @return the updated {@link ConfigBuilder}
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
+     */
+    public ConfigBuilder withReconnectMaxDelay(Duration maxDelay) {
+        this.reconnectMaxDelay = maxDelay;
+        return this;
+    }
+
+    /**
+     * @param factor
+     *     the factor by which the reconnection delay grows with each attempt. Must be
+     *     at least {@code 1.0}. Defaults to {@code 2.0}.
+     * @return the updated {@link ConfigBuilder}
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
+     */
+    public ConfigBuilder withReconnectBackoffFactor(double factor) {
+        this.reconnectBackoffFactor = factor;
+        return this;
+    }
+
+    /**
+     * @param delay
+     *     the delay before a reconnection attempt after a regular connection
+     *     termination. Defaults to one minute.
+     * @return the updated {@link ConfigBuilder}
+     * @see "SHIP:13.4.7.1.2"
+     * @see org.openmuc.jeebus.ship.node.ReconnectBackoff#delay(int, Duration,
+     * Duration, double, double, Random)
+     */
+    public ConfigBuilder withReconnectDelayAfterRegularClose(Duration delay) {
+        this.reconnectDelayAfterRegularClose = delay;
+        return this;
+    }
+
+    /**
      * @param brand
      *     The brand of the device. It is announced via the mDNS TXT record. Defaults
      *     to {@code "jEEBus"}.
@@ -437,6 +512,11 @@ public final class ConfigBuilder {
             .withCertificateDistinguishedName(certificateDistinguishedName)
             .withWssPath(wssPath)
             .withKeepAlive(keepAlive)
+            .withAutoConnectPolicy(autoConnectPolicy)
+            .withReconnectInitialDelay(reconnectInitialDelay)
+            .withReconnectMaxDelay(reconnectMaxDelay)
+            .withReconnectBackoffFactor(reconnectBackoffFactor)
+            .withReconnectDelayAfterRegularClose(reconnectDelayAfterRegularClose)
             .withNetworkInterfaceScanInitialDelay(Optional
                 .ofNullable(networkInterfaceScanInitialDelay)
                 .orElse(getRandomInitialDelay()));
@@ -491,6 +571,36 @@ public final class ConfigBuilder {
         validateSizeInBytes("SHIP-ID", id);
         validateSizeInBytes("mDNS Service Instance", mDnsServiceInstance);
 
+        if (autoConnectPolicy == null) {
+            throw new IllegalStateException("autoConnectPolicy must be set");
+        }
+        if (reconnectInitialDelay == null || reconnectInitialDelay.isNegative()) {
+            throw new IllegalStateException(
+                "reconnectInitialDelay must be set and must not be negative"
+            );
+        }
+        if (reconnectMaxDelay == null
+            || reconnectMaxDelay.compareTo(reconnectInitialDelay) < 0
+        ) {
+            throw new IllegalStateException(
+                "reconnectMaxDelay must be set and must not be smaller than"
+                    + " reconnectInitialDelay"
+            );
+        }
+        if (reconnectBackoffFactor < 1.0) {
+            throw new IllegalStateException(
+                "reconnectBackoffFactor must be at least 1.0"
+            );
+        }
+        if (reconnectDelayAfterRegularClose == null
+            || reconnectDelayAfterRegularClose.isNegative()
+        ) {
+            throw new IllegalStateException(
+                "reconnectDelayAfterRegularClose must be set and must not be"
+                    + " negative"
+            );
+        }
+
         try {
             new X500Name(certificateDistinguishedName);
         }
@@ -522,7 +632,12 @@ public final class ConfigBuilder {
             certificateValidity,
             certificateDistinguishedName,
             wssPath,
-            keepAlive
+            keepAlive,
+            autoConnectPolicy,
+            reconnectInitialDelay,
+            reconnectMaxDelay,
+            reconnectBackoffFactor,
+            reconnectDelayAfterRegularClose
         );
     }
 

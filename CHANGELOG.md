@@ -1,10 +1,24 @@
 # Changelog
 
-## [3.2.2] - 
+## [3.3.0] - 
 
 ### Changed
 
+- Deprecate `ShipInterface#setConnectionHandler`. Use the `Ship` constructor instead.
+- Filter existing connections by SKI instead of SHIP-ID
+
 ### Added
+
+- Add a system for automatic (re)connections
+  - Configurable via `AutoConnectPolicy` and multiple options for the backoff in
+    `ConfigBuilder`
+  - Triggered on
+    - Connection terminations or failures
+    - mDNS Service Discovery updates
+    - Changes to the trust of peer SHIP nodes.
+  - The **recommended use** is to set `AutoConnectPolicy` to `TRUSTED`,\
+    set the peer SHIP nodes you want connected by trusting / distrusting their SKIs\
+    and let jEEBus.SHIP handle the (re)connection automatically
 
 - Add `DisconnectReason.REMOTE_CLOSED` to indicate connections that were closed by
   a peer

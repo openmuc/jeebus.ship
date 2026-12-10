@@ -49,6 +49,10 @@ import static org.openmuc.jeebus.ship.node.ShipNodeParameters.MINIMAL_TRUST_LEVE
 public class ShipConnectionImpl implements ShipConnection {
     private static final Logger LOGGER = LoggerFactory.getLogger(ShipConnectionImpl.class);
 
+    // TODO: send ping WS frames every 50s (see #10)
+    // TODO: implement Pong timeout of 60s. starts at WS-upgrade. resets at ANY
+    //  received message. closes connection on timeout
+
     public enum Role {
         CLIENT,
         SERVER
@@ -201,6 +205,10 @@ public class ShipConnectionImpl implements ShipConnection {
         return role == Role.SERVER;
     }
 
+    public Role getRole() {
+        return role;
+    }
+
     synchronized State getState() {
         return stateMachine.getState();
     }
@@ -219,11 +227,12 @@ public class ShipConnectionImpl implements ShipConnection {
         Integer maxTime,
         ConnectionCloseReasonType reason
     ) {
-        if (cde == null) {
-            throw new IllegalStateException(
-                "connectionClose should only be initiated after Connection Data Exchange was entered");
+        if (cde != null) {
+            closeHandler.initiate(maxTime, reason);
         }
-        closeHandler.initiate(maxTime, reason);
+        else {
+            closeImmediately();
+        }
     }
 
     @Override
@@ -293,7 +302,7 @@ public class ShipConnectionImpl implements ShipConnection {
         return this;
     }
 
-    public boolean isConnectionCloseState() {
+    public boolean isClosing() {
         return closeHandler.isClosing();
     }
 
@@ -483,14 +492,9 @@ public class ShipConnectionImpl implements ShipConnection {
 
     @Override
     public void close() {
-        if (cde != null) {
-            initiateConnectionClose(
-                100,
-                ConnectionCloseReasonType.UNSPECIFIC
-            );
-        }
-        else {
-            closeImmediately();
-        }
+        initiateConnectionClose(
+            100,
+            ConnectionCloseReasonType.UNSPECIFIC
+        );
     }
 }

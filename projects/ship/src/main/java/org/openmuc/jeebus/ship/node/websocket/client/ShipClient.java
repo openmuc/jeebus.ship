@@ -45,7 +45,8 @@ public class ShipClient {
     private final SslContext sslContext;
 
     public static final String WSS_PREFIX = "wss";
-    private final InetSocketAddress socket;
+
+    private final InetSocketAddress remoteSocket;
     private final URI uri;
 
     private final ShipNodeContext nodeContext;
@@ -60,19 +61,19 @@ public class ShipClient {
 
     public ShipClient(
         SslContext sslContext,
-        InetSocketAddress socket,
+        InetSocketAddress remoteSocket,
         String path,
         ShipNodeContext nodeContext,
         ShipNodeImpl shipNode
     ) throws URISyntaxException {
         this.sslContext = sslContext;
-        this.socket = socket;
+        this.remoteSocket = remoteSocket;
 
         this.uri = new URI(
             WSS_PREFIX,
             null,
-            socket.getAddress().getHostAddress(),
-            socket.getPort(),
+            remoteSocket.getAddress().getHostAddress(),
+            remoteSocket.getPort(),
             fixPath(path),
             null,
             null
@@ -97,7 +98,8 @@ public class ShipClient {
             ),
             nodeContext,
             shipNode,
-            this::stop
+            this::stop,
+            remoteSocket
         );
 
         Bootstrap bootstrap = new Bootstrap();
@@ -110,8 +112,8 @@ public class ShipClient {
                     ChannelPipeline pipeline = channel.pipeline();
                     SslHandler sslHandler = sslContext.newHandler(
                         channel.alloc(),
-                        socket.getHostString(),
-                        socket.getPort()
+                        remoteSocket.getHostString(),
+                        remoteSocket.getPort()
                     );
                     pipeline.addLast(sslHandler);
 
@@ -123,7 +125,7 @@ public class ShipClient {
                 }
             });
 
-        return toCompletableFuture(bootstrap.connect(socket))
+        return toCompletableFuture(bootstrap.connect(remoteSocket))
             .orTimeout(BOOTSTRAP_TIMEOUT, SECONDS)
             .thenCompose(ignored -> toCompletableFuture(handler.handshakeFuture()))
             .thenApply(alsoIgnored -> handler)

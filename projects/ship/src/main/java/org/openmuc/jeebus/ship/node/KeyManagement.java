@@ -60,6 +60,7 @@ public class KeyManagement {
         = new ConcurrentHashMap<>();
     private final CertificateInfo cert;
     private final SubjectKeyIdentifier ownSki;
+    private volatile TrustListener trustListener;
 
     static {
         try {
@@ -129,7 +130,11 @@ public class KeyManagement {
      * @return SKI value as hex string in upper case
      */
     public static String encodeSkiAsString(SubjectKeyIdentifier ski) {
-        return Strings.toLowerCase(Hex.toHexString(ski.getKeyIdentifier()));
+        return normalizeSki(Hex.toHexString(ski.getKeyIdentifier()));
+    }
+
+    public static String normalizeSki(String ski) {
+        return Strings.toLowerCase(ski).replaceAll("\\s+", "");
     }
 
     /**
@@ -145,7 +150,7 @@ public class KeyManagement {
         return ski != null
             && !ski.isBlank()
             && MessageUtility.isHexDigits(ski)
-            && ski.replaceAll("\\s+", "").length() == 40;
+            && normalizeSki(ski).length() == 40;
     }
 
     /**
@@ -181,6 +186,9 @@ public class KeyManagement {
         }
         else {
             trustedSkis.put(ski, new SkiManagementInfo(trustLevel));
+            if (trustListener != null) {
+                trustListener.trustAdded(ski);
+            }
             log.info("Updating trust level for SKI {} to {}", ski, trustLevel);
         }
     }
@@ -207,7 +215,11 @@ public class KeyManagement {
         if (ski == null) {
             return false;
         }
-        return trustedSkis.remove(ski) != null;
+        boolean result = trustedSkis.remove(ski) != null;
+        if (trustListener != null && result) {
+            trustListener.trustRemoved(ski);
+        }
+        return result;
     }
 
     /**
@@ -405,4 +417,7 @@ public class KeyManagement {
             .map(KeyManagement::encodeSkiAsString);
     }
 
+    public void setTrustListener(TrustListener trustListener) {
+        this.trustListener = trustListener;
+    }
 }

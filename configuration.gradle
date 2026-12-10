@@ -12,7 +12,7 @@ project.ext {
 
     cfgProjectGroup = "org.openmuc.jeebus"
     cfgProjectName = "ship"
-    cfgVersion = "3.2.2-SNAPSHOT"
+    cfgVersion = "3.3.0-SNAPSHOT"
 
     // Release settings
 
