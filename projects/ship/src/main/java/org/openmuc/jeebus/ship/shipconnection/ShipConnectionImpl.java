@@ -356,13 +356,20 @@ public class ShipConnectionImpl implements ShipConnection {
     }
 
     public void connectionEstablished() {
-        nodeContext.setLogPrefix(nodeContext.getLogPrefix().split("to")[0] + "to " + getRemoteId());
+        nodeContext.setLogPrefix(nodeContext.getLogPrefix().split("to")[0]
+            +"to "
+            +getRemoteId());
 
         if (!connectionFuture.isDone()) {
             connectionFuture.complete(this);
         }
-        if(nodeContext.getConnHandler() != null && this.role == Role.SERVER) {
-            nodeContext.getConnHandler().clientConnected(this);
+        if (nodeContext.getConnHandler() != null) {
+
+            nodeContext.getConnHandler().onConnect(this);
+
+            if (this.role == Role.SERVER) {
+                nodeContext.getConnHandler().clientConnected(this);
+            }
         }
 
         while (!incomingCdeQueue.isEmpty()) {

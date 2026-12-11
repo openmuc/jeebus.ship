@@ -4,7 +4,13 @@
 
 ### Fixed
 ### Changed
+
+- deprecate `ConnectionHandler#clientConnected` to be replaced by `onConnect`
+
 ### Added
+
+- implement new listener `ConnectionHandler#onConnect` called on any successful new
+  SHIP connection regardless of the role
 
 ## [3.3.1] - 2026-12-11
 

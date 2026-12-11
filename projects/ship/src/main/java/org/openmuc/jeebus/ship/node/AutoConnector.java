@@ -364,14 +364,27 @@ public class AutoConnector
     }
 
     @Override
-    public void clientConnected(ShipConnectionInterface connection) {
-        String peerSki = connection.getRemoteSki();
+    public void onConnect(ShipConnectionInterface newConnection) {
+        handleNewConnection(newConnection);
 
-        if (peerSki != null && connection instanceof ShipConnectionImpl) {
+        if (userHandler != null) {
+            userHandler.onConnect(newConnection);
+        }
+    }
+
+    private void handleNewConnection(ShipConnectionInterface newConnection) {
+        String peerSki = newConnection.getRemoteSki();
+
+        if (peerSki != null && newConnection instanceof ShipConnectionImpl) {
             knownPeers
                 .computeIfAbsent(peerSki, ShipPeer::new)
-                .setActiveConnection((ShipConnectionImpl) connection);
+                .setActiveConnection((ShipConnectionImpl) newConnection);
         }
+    }
+
+    @Override
+    public void clientConnected(ShipConnectionInterface connection) {
+        handleNewConnection(connection);
 
         if (userHandler != null) {
             userHandler.clientConnected(connection);

@@ -30,6 +30,15 @@ public interface ConnectionHandler {
     );
 
     /**
+     * Called when SHIP sucessfully established a new connection to a remote node.
+     * This means the SHIP connection reached the state "Connection Data Exchange".
+     *
+     * @param newConnection
+     *     the connection interface to communicate with the remote SHIP node
+     */
+    void onConnect(ShipConnectionInterface newConnection);
+
+    /**
      * called when the connection is closed
      *
      * @param reason
@@ -69,7 +78,10 @@ public interface ConnectionHandler {
      *
      * @param connection
      *     the connection interface to communicate with the remote SHIP node
+     * @deprecated since 3.3.2 and scheduled to be replaced by
+     * {@link ConnectionHandler#onConnect(ShipConnectionInterface)}.
      */
-    void clientConnected(ShipConnectionInterface connection);
+    @Deprecated(forRemoval = true, since = "3.3.2")
+    default void clientConnected(ShipConnectionInterface connection) {}
 
 }

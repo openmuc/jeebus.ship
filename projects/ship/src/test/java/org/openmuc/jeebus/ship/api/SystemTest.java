@@ -82,7 +82,7 @@ public class SystemTest {
             public void serviceRemoved(ShipService service) {}
 
             @Override
-            public void clientConnected(ShipConnectionInterface connection) {}
+            public void onConnect(ShipConnectionInterface newConnection) {}
         };
 
         ShipConfig leftConfig = LEFT_CONFIG.build();
@@ -148,7 +148,7 @@ public class SystemTest {
             public void serviceRemoved(ShipService service) {}
 
             @Override
-            public void clientConnected(ShipConnectionInterface connection) {}
+            public void onConnect(ShipConnectionInterface newConnection) {}
         };
 
         ShipConfig leftConfig = LEFT_CONFIG.build();
@@ -266,7 +266,7 @@ public class SystemTest {
             public void serviceRemoved(ShipService service) {}
 
             @Override
-            public void clientConnected(ShipConnectionInterface connection) {}
+            public void onConnect(ShipConnectionInterface newConnection) {}
         });
 
         rightShip = new Ship(
@@ -296,7 +296,7 @@ public class SystemTest {
                 public void serviceRemoved(ShipService service) {}
 
                 @Override
-                public void clientConnected(ShipConnectionInterface connection) {}
+                public void onConnect(ShipConnectionInterface newConnection) {}
             }
         );
 
@@ -336,24 +336,16 @@ public class SystemTest {
                 public void onDisconnect(
                     DisconnectReason reason,
                     ShipConnectionInterface shipConn
-                ) {
-
-                }
+                ) {}
 
                 @Override
-                public void serviceAdded(ShipService service) {
-
-                }
+                public void serviceAdded(ShipService service) {}
 
                 @Override
-                public void serviceRemoved(ShipService service) {
-
-                }
+                public void serviceRemoved(ShipService service) {}
 
                 @Override
-                public void clientConnected(ShipConnectionInterface connection) {
-
-                }
+                public void onConnect(ShipConnectionInterface newConnection) {}
             }
         );
 
@@ -410,23 +402,17 @@ public class SystemTest {
             public void onDisconnect(
                 DisconnectReason reason,
                 ShipConnectionInterface shipConn
-            ) {
-
-            }
+            ) {}
 
             @Override
-            public void serviceAdded(ShipService service) {
-
-            }
+            public void serviceAdded(ShipService service) {}
 
             @Override
-            public void serviceRemoved(ShipService service) {
-
-            }
+            public void serviceRemoved(ShipService service) {}
 
             @Override
-            public void clientConnected(ShipConnectionInterface connection) {
-                connection.sendMsg(EXAMPLE_MESSAGE);
+            public void onConnect(ShipConnectionInterface newConnection) {
+                newConnection.sendMsg(EXAMPLE_MESSAGE);
             }
         };
 
