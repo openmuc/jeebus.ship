@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.3.2] - 
+
+### Fixed
+### Changed
+### Added
+
 ## [3.3.1] - 2026-12-11
 
 ### Fixed
