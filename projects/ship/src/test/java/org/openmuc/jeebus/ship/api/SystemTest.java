@@ -81,8 +81,6 @@ public class SystemTest {
             @Override
             public void serviceRemoved(ShipService service) {}
 
-            @Override
-            public void onConnect(ShipConnectionInterface newConnection) {}
         };
 
         ShipConfig leftConfig = LEFT_CONFIG.build();
@@ -147,8 +145,6 @@ public class SystemTest {
             @Override
             public void serviceRemoved(ShipService service) {}
 
-            @Override
-            public void onConnect(ShipConnectionInterface newConnection) {}
         };
 
         ShipConfig leftConfig = LEFT_CONFIG.build();
@@ -265,8 +261,6 @@ public class SystemTest {
             @Override
             public void serviceRemoved(ShipService service) {}
 
-            @Override
-            public void onConnect(ShipConnectionInterface newConnection) {}
         });
 
         rightShip = new Ship(
@@ -295,8 +289,6 @@ public class SystemTest {
                 @Override
                 public void serviceRemoved(ShipService service) {}
 
-                @Override
-                public void onConnect(ShipConnectionInterface newConnection) {}
             }
         );
 
@@ -344,8 +336,6 @@ public class SystemTest {
                 @Override
                 public void serviceRemoved(ShipService service) {}
 
-                @Override
-                public void onConnect(ShipConnectionInterface newConnection) {}
             }
         );
 

@@ -36,7 +36,7 @@ public interface ConnectionHandler {
      * @param newConnection
      *     the connection interface to communicate with the remote SHIP node
      */
-    void onConnect(ShipConnectionInterface newConnection);
+    default void onConnect(ShipConnectionInterface newConnection) {}
 
     /**
      * called when the connection is closed
