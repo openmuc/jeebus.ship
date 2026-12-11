@@ -1,10 +1,10 @@
 # Changelog
 
-## [3.3.1] - 
+## [3.3.1] - 2026-12-11
 
-### Changed
-### Added
 ### Fixed
+
+- Update dependencies to fix vulnerabilities
 
 ## [3.3.0] - 2026-12-10
 
