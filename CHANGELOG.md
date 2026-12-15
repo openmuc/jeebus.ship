@@ -1,6 +1,24 @@
 # Changelog
 
-## [3.3.0] - 
+## [3.3.2] - 
+
+### Fixed
+### Changed
+
+- deprecate `ConnectionHandler#clientConnected` to be replaced by `onConnect`
+
+### Added
+
+- implement new listener `ConnectionHandler#onConnect` called on any successful new
+  SHIP connection regardless of the role
+
+## [3.3.1] - 2026-12-11
+
+### Fixed
+
+- Update dependencies to fix vulnerabilities
+
+## [3.3.0] - 2026-12-10
 
 ### Changed
 
@@ -26,6 +44,8 @@
 ### Fixed
 
 - Fix reference leaks of incoming WebSocket frames
+- Shut down the timeout executor of the SHIP state machine when a connection is
+  closed, preventing a leaked thread per connection
 - Overhaul Connection Closures according to SHIP and RFC 6455
   - Report `DisconnectReason.REGULAR_END` instead of `ERROR` when DEV-A completes
     the connection close procedure

@@ -213,8 +213,14 @@ public class ShipConnectionImpl implements ShipConnection {
         return stateMachine.getState();
     }
 
-    public void stopStateTimeouts() {
-        stateMachine.stopAllTimeouts();
+    /**
+     * Stops all state timeouts and releases the resources of the state machine.
+     * <p>
+     * Must be called when the connection is closed, otherwise the timeout executor
+     * of the state machine keeps its thread alive.
+     */
+    public void dispose() {
+        stateMachine.dispose();
     }
 
     public void initiateConnectionClose(
@@ -350,13 +356,20 @@ public class ShipConnectionImpl implements ShipConnection {
     }
 
     public void connectionEstablished() {
-        nodeContext.setLogPrefix(nodeContext.getLogPrefix().split("to")[0] + "to " + getRemoteId());
+        nodeContext.setLogPrefix(nodeContext.getLogPrefix().split("to")[0]
+            +"to "
+            +getRemoteId());
 
         if (!connectionFuture.isDone()) {
             connectionFuture.complete(this);
         }
-        if(nodeContext.getConnHandler() != null && this.role == Role.SERVER) {
-            nodeContext.getConnHandler().clientConnected(this);
+        if (nodeContext.getConnHandler() != null) {
+
+            nodeContext.getConnHandler().onConnect(this);
+
+            if (this.role == Role.SERVER) {
+                nodeContext.getConnHandler().clientConnected(this);
+            }
         }
 
         while (!incomingCdeQueue.isEmpty()) {

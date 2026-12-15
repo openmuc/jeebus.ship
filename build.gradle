@@ -56,7 +56,7 @@ idea {
 
 apply from: "configuration.gradle"
 
-def nettyVersion = providers.gradleProperty("nettyVersion").getOrElse("4.2.17.Final")
+def nettyVersion = providers.gradleProperty("nettyVersion").getOrElse("4.2.21.Final")
 def nettyCodec = nettyVersion.startsWith("4.1.") ? "netty-codec" : "netty-codec-base"
 
 subprojects {
@@ -78,11 +78,11 @@ subprojects {
     dependencies {
         // These dependencies are exported to consumers, that is to say found on their compile classpath.
         // https://mvnrepository.com/artifact/com.google.code.gson/gson
-        api 'com.google.code.gson:gson:2.14.0'
+        api 'com.google.code.gson:gson:2.15.0'
         // https://mvnrepository.com/artifact/org.jmdns/jmdns
-        api 'org.jmdns:jmdns:3.6.3'
+        api 'org.jmdns:jmdns:3.6.5'
 
-        implementation platform("org.bouncycastle:bc-jdk18on-bom:1.85")
+        implementation platform("org.bouncycastle:bc-jdk18on-bom:1.87")
         // https://mvnrepository.com/artifact/org.bouncycastle/bcpkix-jdk18on
         implementation "org.bouncycastle:bcpkix-jdk18on"
         // https://mvnrepository.com/artifact/org.bouncycastle/bcprov-jdk18on
@@ -105,7 +105,7 @@ subprojects {
         compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
 
         // https://mvnrepository.com/artifact/org.slf4j/slf4j-api
-        implementation 'org.slf4j:slf4j-api:2.0.18'
+        implementation 'org.slf4j:slf4j-api:2.0.20'
 
 
         // https://mvnrepository.com/artifact/org.jmock/jmock

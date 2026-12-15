@@ -84,11 +84,16 @@ public class AutoConnector
 
     @Override
     public void serviceAdded(ShipService service) {
+        String peerSki = service.getSki();
+        LOG.info(
+            "Peer SKI from mDNS: {}; trusted: {}",
+            peerSki,
+            trustStore.trusts(peerSki)
+        );
         if (userHandler != null) {
             userHandler.serviceAdded(service);
         }
 
-        String peerSki = service.getSki();
 
         ShipPeer peer = knownPeers
             .computeIfAbsent(peerSki, ShipPeer::new)
@@ -359,14 +364,27 @@ public class AutoConnector
     }
 
     @Override
-    public void clientConnected(ShipConnectionInterface connection) {
-        String peerSki = connection.getRemoteSki();
+    public void onConnect(ShipConnectionInterface newConnection) {
+        handleNewConnection(newConnection);
 
-        if (peerSki != null && connection instanceof ShipConnectionImpl) {
+        if (userHandler != null) {
+            userHandler.onConnect(newConnection);
+        }
+    }
+
+    private void handleNewConnection(ShipConnectionInterface newConnection) {
+        String peerSki = newConnection.getRemoteSki();
+
+        if (peerSki != null && newConnection instanceof ShipConnectionImpl) {
             knownPeers
                 .computeIfAbsent(peerSki, ShipPeer::new)
-                .setActiveConnection((ShipConnectionImpl) connection);
+                .setActiveConnection((ShipConnectionImpl) newConnection);
         }
+    }
+
+    @Override
+    public void clientConnected(ShipConnectionInterface connection) {
+        handleNewConnection(connection);
 
         if (userHandler != null) {
             userHandler.clientConnected(connection);

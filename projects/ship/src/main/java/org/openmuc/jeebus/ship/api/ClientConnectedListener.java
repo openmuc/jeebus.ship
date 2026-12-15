@@ -17,7 +17,7 @@ import org.openmuc.jeebus.ship.shipconnection.ShipConnection;
  * client connects to that server.
  *
  * @deprecated since 3.0.0. Please use
- * {@link ConnectionHandler#clientConnected(ShipConnectionInterface)}
+ * {@link ConnectionHandler#onConnect(ShipConnectionInterface)}
  */
 @Deprecated(since = "3.0.0", forRemoval = true)
 public interface ClientConnectedListener {

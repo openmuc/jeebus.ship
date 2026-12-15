@@ -386,7 +386,7 @@ public abstract class WebSocketHandler extends SimpleChannelInboundHandler<Objec
         messageBuffer.reset();
 
         if (getShipConnection() != null) {
-            getShipConnection().stopStateTimeouts();
+            getShipConnection().dispose();
         }
         notifyConnectionHandlerOnClose();
 
