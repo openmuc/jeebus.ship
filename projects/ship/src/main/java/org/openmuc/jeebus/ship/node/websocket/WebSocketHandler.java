@@ -79,6 +79,16 @@ public abstract class WebSocketHandler extends SimpleChannelInboundHandler<Objec
         = new ByteArrayOutputStream();
     protected final Instant connectionStartDate = Instant.now();
 
+    private static final int PING_INTERVAL_SECONDS = 50;
+    private static final int PONG_TIMEOUT_SECONDS  = 60;
+
+    private final ScheduledExecutorService pingPongExecutor =
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "ship-ping-pong");
+            t.setDaemon(true);
+            return t;
+        });
+
     protected WebSocketHandler(ShipNodeContext nodeContext, ShipNodeImpl node) {
         super(false);
         this.nodeContext = nodeContext;
