@@ -56,7 +56,7 @@ idea {
 
 apply from: "configuration.gradle"
 
-def nettyVersion = providers.gradleProperty("nettyVersion").getOrElse("4.2.21.Final")
+def nettyVersion = providers.gradleProperty("nettyVersion").getOrElse("4.2.22.Final")
 def nettyCodec = nettyVersion.startsWith("4.1.") ? "netty-codec" : "netty-codec-base"
 
 subprojects {

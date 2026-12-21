@@ -1,8 +1,7 @@
 # Changelog
 
-## [3.3.2] - 
+## [3.4.0] - 2026-12-21
 
-### Fixed
 ### Changed
 
 - deprecate `ConnectionHandler#clientConnected` to be replaced by `onConnect`
@@ -11,6 +10,10 @@
 
 - implement new listener `ConnectionHandler#onConnect` called on any successful new
   SHIP connection regardless of the role
+
+### Fixed
+
+- bump netty dependency
 
 ## [3.3.1] - 2026-12-11
 

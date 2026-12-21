@@ -78,10 +78,10 @@ public interface ConnectionHandler {
      *
      * @param connection
      *     the connection interface to communicate with the remote SHIP node
-     * @deprecated since 3.3.2 and scheduled to be replaced by
+     * @deprecated since 3.4.0 and scheduled to be replaced by
      * {@link ConnectionHandler#onConnect(ShipConnectionInterface)}.
      */
-    @Deprecated(forRemoval = true, since = "3.3.2")
+    @Deprecated(forRemoval = true, since = "3.4.0")
     default void clientConnected(ShipConnectionInterface connection) {}
 
 }
